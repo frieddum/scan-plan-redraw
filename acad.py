@@ -1,23 +1,25 @@
-"""Конвертация DWG <-> DXF через консольное ядро AutoCAD (accoreconsole.exe).
+"""Convert between DWG and DXF using AutoCAD Core Console (accoreconsole.exe).
 
   python acad.py dwg2dxf <in.dwg> <out.dxf>
   python acad.py dxf2dwg <in.dxf> <out.dwg> [--ver 2018]
 
-Грабли, которые тут обойдены:
-  * Git Bash превращает аргументы /i и /s в пути (MSYS path conversion) — поэтому запуск
-    только отсюда, через subprocess, а не напрямую из bash.
-  * accoreconsole плохо переносит кириллицу/пробелы в пути скрипта — работаем в ASCII-папке
-    %TEMP%\\eom_acad, файлы копируем туда и обратно.
-  * после DXFOUT консоль иногда не закрывается — ждём результат с таймаутом и убиваем процесс;
-    файл к этому моменту уже записан.
-  * исходный файл пользователя никогда не открывается на запись: всегда работаем с копией.
+Implementation notes
+  * Git Bash treats /i and /s as paths during MSYS path conversion. Launch
+    Core Console through subprocess here to keep these switches intact.
+  * Spaces and Cyrillic characters in script paths can cause problems for
+    accoreconsole. Copy files to and from a job folder under %TEMP%\\eom_acad
+    and use an ASCII-only path for TEMP.
+  * Core Console sometimes stays open after DXFOUT. Wait for the output
+    file to stop growing or for the timeout to expire, then stop the
+    process if it is still running.
+  * Work on a copy so Core Console never opens the original for writing.
 """
 import glob, os, shutil, subprocess, sys, tempfile, time
 
 def find_exe():
     c = sorted(glob.glob(r'C:\Program Files\Autodesk\AutoCAD *\accoreconsole.exe'))
     if not c:
-        sys.exit('accoreconsole.exe не найден (нужен установленный AutoCAD)')
+        sys.exit('Could not find accoreconsole.exe. An AutoCAD installation is required.')
     return c[-1]
 
 def _tmp():
@@ -41,13 +43,13 @@ def _run(inp, script, out, timeout):
             sz = os.path.getsize(out)
             stable = stable + 1 if sz == last and sz > 0 else 0
             last = sz
-            if stable >= 4: break          # файл записан и не растёт 2 с
+            if stable >= 4: break          # file size has been stable for 2 seconds
         time.sleep(0.5)
     if p.poll() is None:
         p.kill()
         p.wait()
     if not os.path.exists(out) or os.path.getsize(out) == 0:
-        sys.exit('AutoCAD не создал ' + out)
+        sys.exit('AutoCAD failed to create ' + out)
 
 def dwg2dxf(src, dst, timeout=300):
     with _tmp() as d:

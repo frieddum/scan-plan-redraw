@@ -1,19 +1,19 @@
-# Разметка и сборка
+# Geometry, calibration, and build commands
 
-Координату пикселя считайте от левого верхнего угла исходного изображения. В модели ось Y направлена вверх. Пример полного задания — [demo.json](demo.json). Пример двух граней одной стены — [wall-detail.json](wall-detail.json).
+Measure pixel coordinates from the top left of the original image. In model space, the Y axis points up. See [demo.json](demo.json) for a complete example and [wall-detail.json](wall-detail.json) for the two faces of a single wall.
 
-| Поле | Что указывать |
+| Field | What to provide |
 | --- | --- |
-| `image_size` | Ширину и высоту в пикселях. При обрезке пересчитайте координаты опор и геометрии. |
-| `calibration.px`, `calibration.mm` | Две пары координат на изображении и соответствующие им две точки в модели. При локальном начале первую точку можно задать как [0, 0]. |
-| `checks` | Массив независимых размеров. Для каждого задайте `label`, пару точек `px`, ожидаемую длину `mm` и допуск `tolerance_mm`. При превышении допуска сборка прерывается до записи результата. Пустой массив означает, что масштаб этого изображения независимо не проверен. |
-| `layers` | Словарь имён слоёв. Укажите индекс цвета AutoCAD `aci`, толщину в сотых долях мм `weight` и цвет проверки `overlay` в формате #RRGGBB. |
-| `entities` | Объекты модели. У каждого есть `type`, `layer` и точки в `px` либо `mm`. Для размеров с листа используйте координаты в мм, для наблюдаемых положений — пиксели. |
-| `blocks` | По желанию. Словарь имён блоков со списками примитивов в локальных миллиметрах. Начало блока задаёт базовую точку. Вставка с типом `insert` принимает одну точку, `name` и необязательный угол `rotation` в градусах против часовой стрелки в модели. |
+| `image_size` | Image width and height in pixels. If you crop the image, recalculate the pixel coordinates of the control points and geometry. |
+| `calibration.px`, `calibration.mm` | Two points on the image and the corresponding two points in model space, in the same order. For a local origin, you can set the first model point to [0, 0]. |
+| `checks` | An array of independent reference dimensions. For each, provide a `label`, two image points in `px`, the expected distance in `mm`, and the allowed deviation in `tolerance_mm`. If a deviation exceeds the tolerance, the build stops before writing the output. An empty array indicates that the scale has no independent check on this image. |
+| `layers` | A dictionary keyed by layer name. Supply the AutoCAD color index in `aci`, the lineweight in hundredths of a millimeter in `weight`, and the overlay color in `overlay` using #RRGGBB. |
+| `entities` | Model space entities. Each has a `type`, a `layer`, and points in either `px` or `mm`. Use millimeters for positions established by dimensions on the sheet and pixels for positions observed on the scan. |
+| `blocks` | An optional dictionary keyed by block name. Each entry lists primitives in local millimeter coordinates. The block origin is the insertion base point. An `insert` takes one point, a block `name`, and an optional `rotation` in degrees counterclockwise in model space. |
 
-Для `line` задайте две точки, для `polyline` — последовательность вершин и при необходимости `closed: true`. Для `arc` укажите начало, промежуточную точку **на дуге** и конец. Для `circle` нужны центр и точка на окружности. Дверь в примере состоит из полотна и дуги, а в обеих гранях стены предусмотрен разрыв соответствующей ширины.
+Supply two points for a `line`. For a `polyline`, list the vertices and set `closed: true` if needed. An `arc` requires a start point, an intermediate point **on the arc**, and an end point, in that order. A `circle` requires its center and a point on its circumference. In the example, each door consists of a door leaf and a swing arc. Both wall faces have a gap that matches the width of the opening.
 
-Из каталога скилла выполните команды для своего задания. Пути с пробелами заключайте в кавычки.
+Run the commands from the skill directory, substituting your own paths. Quote paths that contain spaces.
 
 ```console
 python scan_to_cad.py prepare input.pdf work --page 1 --dpi 300
@@ -21,11 +21,10 @@ python scan_to_cad.py build work/scan.png work/model.json work/plan.dwg
 python inspect_plan.py work/plan.dwg --layout Model --plot --dims
 ```
 
-Файл `work/model.json` создаёт исполнитель по скану. Команда `build` сохраняет рядом с чертежом растровое наложение. Растр не встраивается в модель. Для DXF укажите выходной файл с расширением `.dxf`. Для DWG нужен установленный AutoCAD для Windows с Core Console. Чертёж собирается во временном каталоге и заменяет предыдущий DWG только после успешного обратного чтения.
+The person or agent interpreting the scan creates `work/model.json`. The `build` command saves a raster overlay beside the drawing and keeps the scan out of the CAD model. To produce a DXF, use an output filename ending in `.dxf`. To produce a DWG, install AutoCAD for Windows with Core Console. The script builds the drawing in a temporary directory and replaces an existing DWG only after successfully reopening and checking the new file.
 
-У объектов выбранной трассы узнайте handles в свойствах CAD или при чтении DXF. Передайте их в порядке обхода. Для ответвления от внутренней вершины используйте `HANDLE:i:j`, где индексы начинаются с нуля. Следующая команда проверяет одну трассу между базовыми точками двух светильников в комплектном DWG. Для другого чертежа подставьте его идентификаторы и координаты.
+Find the handles of the entities along the selected route in CAD properties or by reading the DXF. Supply the handles in traversal order. To follow a branch from an interior vertex, use `HANDLE:i:j` with zero-based vertex indices. The following command checks a route between the insertion points of two light fixtures in the supplied DWG. For another drawing, substitute its handles and coordinates.
 
 ```console
 python inspect_plan.py demo.dwg --layout Model --route 45 --start 1000 -1300 --end 6200 -1300 --tol 0.01
 ```
-

@@ -1,24 +1,24 @@
 # Scan Plan Redraw
 
-Скилл для Codex, который помогает перечертить плохой скан плана этажа в редактируемый AutoCAD DWG. Сначала агент восстанавливает стены, проёмы и двери по скану и читаемым размерам. Затем на эту основу можно нанести электрику или другую инженерную сеть. Разметка сохраняется отдельно, поэтому после замечания по одному узлу можно пересобрать чертёж и проверить примыкания.
+This Codex skill helps you redraw a poor-quality floor plan scan as an editable AutoCAD DWG. The agent reconstructs walls, openings, and doors from the scan and any legible dimensions. You can then add electrical circuits or other building services to that architectural base plan. The agent saves the geometry and calibration in a separate JSON file, so you can revise a single detail, rebuild the drawing, and check its connections.
 
-### Как выглядит результат
+### What the result looks like
 
-| Фрагмент скана | Восстановленные грани поверх скана |
+| Detail from the scan | Reconstructed wall faces over the scan |
 | --- | --- |
-| ![Поворот стены в исходном растре](wall-detail.png) | ![Две грани стены после перечерчивания](wall-detail-overlay.png) |
+| ![Bend in a wall on the original scan](wall-detail.png) | ![Both wall faces after redrawing](wall-detail-overlay.png) |
 
-Реальный фрагмент содержит только поворот стены. В модели это две редактируемые полилинии. Масштаб перенесён с исходного листа. Подписанного размера внутри фрагмента нет. [Скачать DWG](wall-detail.dwg) · [Посмотреть разметку](wall-detail.json)
+This crop from a real drawing shows just one bend in a wall. Two editable polylines represent the wall faces. The scale comes from the original sheet. The crop itself contains no dimension label. [Download the DWG](wall-detail.dwg) · [View the geometry and calibration](wall-detail.json)
 
-| Учебный скан с шумом и полосой | Архитектура и электрика поверх скана |
+| Practice scan with noise and a stripe | Architectural and electrical layers over the scan |
 | --- | --- |
-| ![Вымышленный план с искусственными помехами](demo.png) | ![Стены, двери, светильники и трасса](demo-overlay.png) |
+| ![Fictional floor plan with simulated scan artifacts](demo.png) | ![Walls, doors, light fixtures, and a cable route](demo-overlay.png) |
 
-Вымышленный пример содержит 15 объектов в модели, включая две дверные дуги, два вхождения блока светильника и одну трассу. Геометрия задана в миллиметрах. Этот пример проверяет воспроизводимость сборки и служит образцом разметки. [Скачать DWG](demo.dwg) · [Посмотреть разметку](demo.json)
+The fictional example contains 15 model space entities, including two door swing arcs, two light fixture block references, and one cable route. All model coordinates are in millimeters. Use this example to check that you can reproduce the drawing and to see how to structure your own JSON file. [Download the DWG](demo.dwg) · [View the geometry and calibration](demo.json)
 
-### Установка и запуск
+### Installation and first run
 
-Склонируйте репозиторий в каталог пользовательских скиллов и установите зависимости в своё окружение Python. Проверено на Windows с Python 3.12 и AutoCAD 2023. Для сборки DXF достаточно Python. Для записи и повторного открытия DWG нужен AutoCAD Core Console.
+Clone the repository into your personal skills directory and install the dependencies in your Python environment. The skill was tested on Windows with Python 3.12 and AutoCAD 2023. Python and the listed packages are sufficient to build a DXF. Writing and reopening a DWG requires AutoCAD Core Console.
 
 ```powershell
 git clone https://github.com/frieddum/scan-plan-redraw.git "$env:USERPROFILE/.agents/skills/scan-plan-redraw"
@@ -27,19 +27,20 @@ python -m pip install -r requirements.txt
 python scan_to_cad.py build demo.png demo.json check.dwg
 ```
 
-Пример запроса в Codex: «Используй scan-plan-redraw. Перечерти второй лист в DWG. Сначала восстанови архитектуру и проверь её по размерным цепочкам. Затем нанеси освещение. Покажи наложение и укажи проёмы, которые нельзя уверенно прочитать».
+Try this prompt in Codex.
 
-Агент читает лист, сопоставляет размеры и задаёт разметку. Скрипт строит геометрию по этой разметке, проверяет контрольные размеры и сравнивает геометрию после записи DWG. Для каждой новой планировки требуется собственная интерпретация. [Инструкция скилла](SKILL.md) · [Формат разметки и команды](MODEL.md)
+> Use scan-plan-redraw to redraw the second sheet as a DWG. First reconstruct the architectural base plan and check it against the dimension chains. Then add the lighting layout. Show me the overlay and flag any openings you can’t read with confidence.
 
-### Испытания
+The agent reads the sheet, reconciles the dimensions, and records the geometry in JSON. The script builds the drawing from that file, checks the reference dimensions, and compares the geometry after saving and reopening the DWG. Each new floor plan requires its own interpretation. [Skill instructions](SKILL.md) · [JSON format and commands](MODEL.md)
 
-На двух рабочих сканах вручную размечены фрагменты наружных стен, перегородок и дверей. Через AutoCAD проверены соответственно 10 и 8 объектов. На контрольном горизонтальном пролёте 4200 мм получены 4179,9 и 4169,6 мм. Абсолютные расхождения составляют около одного пикселя на использованных обзорных изображениях. Точность в поперечном направлении и полнота восстановления этажей в этих испытаниях не оценивались.
+### Test results
 
-### Смежные проекты
+Sections of exterior walls, partitions, and doors were traced manually on two scans from real projects. AutoCAD checks covered 10 entities on the first scan and 8 on the second. A horizontal span labeled 4,200 mm measured 4,179.9 mm and 4,169.6 mm respectively. Each absolute difference was equivalent to about one pixel in the corresponding overview image. The tests did not assess accuracy perpendicular to that span or coverage of the entire floor.
 
-- Восстановление размерной геометрии по образцу и проверка результата. [AutoCAD Reference Rebuild](https://github.com/designrye846-ux/autocad-reference-rebuild)
-- Рабочие приёмы для электротехнических чертежей. [CAD Electrical Drawing](https://github.com/fu1997rui-hash/cad-electrical-drawing)
-- Нативные размеры AutoCAD и проверочный вывод. [AutoCAD Drawing Skill](https://github.com/XTL8866/autocad-drawing-skill)
-- Размещение выносок и оформление листов. [CAD Callout Pair Layout](https://github.com/capskov/cad-callout-pair-layout) · [Luna CAD Sheet Layout](https://github.com/capskov/luna-cad-sheet-layout)
-- Распознавание стен и проёмов как отдельное направление компьютерного зрения. [Floorplan to 3D](https://github.com/Yytsi/floorplan-to-3d)
+### Related projects
 
+- Reconstructing dimensioned geometry from a reference and checking the result. [AutoCAD Reference Rebuild](https://github.com/designrye846-ux/autocad-reference-rebuild)
+- Workflows for electrical drawings. [CAD Electrical Drawing](https://github.com/fu1997rui-hash/cad-electrical-drawing)
+- Native AutoCAD dimensions and checking plotted output. [AutoCAD Drawing Skill](https://github.com/XTL8866/autocad-drawing-skill)
+- Leader placement and sheet layout. [CAD Callout Pair Layout](https://github.com/capskov/cad-callout-pair-layout) · [Luna CAD Sheet Layout](https://github.com/capskov/luna-cad-sheet-layout)
+- Computer vision for detecting walls and openings. [Floorplan to 3D](https://github.com/Yytsi/floorplan-to-3d)

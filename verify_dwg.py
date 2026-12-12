@@ -1,4 +1,4 @@
-"""Сверка модели после экспорта. CLI: python verify_dwg.py result.dxf result_check.dxf"""
+"""Compare model space before and after export. Run python verify_dwg.py result.dxf result_check.dxf"""
 from collections import Counter
 from pathlib import Path
 import os
@@ -45,27 +45,27 @@ def signature(entity):
 def compare(expected_file, actual_file):
     expected, actual = (ezdxf.readfile(p) for p in (expected_file, actual_file))
     if expected.units != actual.units:
-        raise ValueError(f'Изменились единицы модели: {expected.units} → {actual.units}')
+        raise ValueError(f'Model units changed: {expected.units} → {actual.units}')
     before, after = (Counter(signature(e) for e in doc.modelspace()) for doc in (expected, actual))
     if before != after:
-        for label, diff in [('до', before - after), ('после', after - before)]:
+        for label, diff in [('before', before - after), ('after', after - before)]:
             for entry, count in diff.most_common(3):
                 print(f'{label}: {count} × {str(entry)[:320]}')
-        raise ValueError('Состав или параметры объектов модели изменились при записи DWG')
+        raise ValueError('Model space entities or their properties changed when saving the DWG')
     names = {e.dxf.name for e in expected.modelspace().query("INSERT")}
     for name in names:
         left = Counter(signature(e) for e in expected.blocks[name])
         right = Counter(signature(e) for e in actual.blocks[name])
         if left != right:
-            raise ValueError(f"Геометрия блока {name} изменилась при записи DWG")
-    print(f'Проверка DWG: совпали единицы и проверяемые параметры {after.total()} объектов модели.')
+            raise ValueError(f"Geometry of block {name} changed when saving the DWG")
+    print(f'DWG verified. Model units and checked properties match for {after.total()} model space entities.')
 
 
 def save_verified(dxf, output, check):
     import acad
 
     output = Path(output)
-    # Размещение рядом с результатом позволяет заменить его одной операцией.
+    # Keep the temporary file on the same volume for a single replacement operation.
     with tempfile.TemporaryDirectory(dir=output.parent) as folder:
         candidate = Path(folder) / 'result.dwg'
         acad.dxf2dwg(dxf, candidate)
